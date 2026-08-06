@@ -12,19 +12,16 @@ export function MapPanelClient({
   runners,
   routes,
   selectedRunnerId,
-  onSelectRunner,
 }: {
   runners: Runner[];
   routes: RaceRoute[];
   selectedRunnerId: number | null;
-  onSelectRunner: (runnerId: number) => void;
 }) {
   return (
     <MapView
       runners={runners}
       routes={routes}
       selectedRunnerId={selectedRunnerId}
-      onSelectRunner={onSelectRunner}
     />
   );
 }

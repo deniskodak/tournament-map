@@ -1,9 +1,12 @@
 export type RunnerStatus = "Live" | "Checkpoint" | "Paused" | "Finished";
+export type Discipline = "running" | "cycling" | "kayaking";
 
 export type Runner = {
   id: number;
+  rank: number;
   name: string;
   team: string;
+  discipline: Discipline;
   status: RunnerStatus;
   routeId: string;
   latitude: number;
@@ -26,6 +29,7 @@ export type Tournament = {
 
 export type FeedItem = {
   id: number;
+  discipline: Discipline;
   title: string;
   detail: string;
   time: string;
@@ -34,6 +38,7 @@ export type FeedItem = {
 
 export type RaceRoute = {
   id: string;
+  discipline: Discipline;
   name: string;
   distance: string;
   ascent: string;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import { MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -15,7 +15,7 @@ const createIcon = (color: string, size = 14) =>
   });
 
 const checkpointIcon = createIcon("#f59e0b", 12);
-const selectedRunnerIcon = createIcon("#dc2626", 18);
+const selectedRunnerIcon = createIcon("#dc2626", 22);
 
 function MapCamera({ routes }: { routes: RaceRoute[] }) {
   const map = useMap();
@@ -30,21 +30,128 @@ function MapCamera({ routes }: { routes: RaceRoute[] }) {
   return null;
 }
 
+function SelectedRunnerCamera({
+  runners,
+  selectedRunnerId,
+}: {
+  runners: Runner[];
+  selectedRunnerId: number | null;
+}) {
+  const map = useMap();
+  const previousSelectedRunnerId = useRef<number | null>(null);
+  const selectedRunner = runners.find((runner) => runner.id === selectedRunnerId);
+
+  useEffect(() => {
+    if (!selectedRunner || previousSelectedRunnerId.current === selectedRunnerId) {
+      return;
+    }
+
+    previousSelectedRunnerId.current = selectedRunnerId;
+    const target: [number, number] = [selectedRunner.latitude, selectedRunner.longitude];
+    const nextZoom = Math.max(map.getZoom(), 14);
+    map.flyTo(target, nextZoom, { animate: true, duration: 0.75 });
+  }, [map, selectedRunner, selectedRunnerId]);
+
+  return null;
+}
+
+const RouteLayers = memo(function RouteLayers({ routes }: { routes: RaceRoute[] }) {
+  return (
+    <>
+      {routes.map((route) => (
+        <Polyline
+          key={route.id}
+          positions={route.coordinates}
+          pathOptions={{ color: route.color, weight: 4, opacity: 0.75 }}
+        />
+      ))}
+
+      {routes.flatMap((route) =>
+        route.checkpoints.map((checkpoint, index) => (
+          <Marker key={`${route.id}-${checkpoint.name}`} position={checkpoint.position} icon={checkpointIcon}>
+            <Popup>
+              {route.name} - {checkpoint.name} ({index + 1})
+            </Popup>
+          </Marker>
+        )),
+      )}
+    </>
+  );
+});
+
+const RunnerMarkers = memo(function RunnerMarkers({
+  runners,
+  routeColorsById,
+}: {
+  runners: Runner[];
+  routeColorsById: Map<string, string>;
+}) {
+  return (
+    <>
+      {runners.map((runner) => {
+        const runnerIcon = createIcon(routeColorsById.get(runner.routeId) ?? "#0f766e");
+
+        return (
+          <Marker
+            key={runner.id}
+            position={[runner.latitude, runner.longitude]}
+            icon={runnerIcon}
+          >
+            <Popup>
+              <div className="space-y-1">
+                <p className="font-semibold">{runner.name}</p>
+                <p className="text-sm text-slate-600">{runner.team}</p>
+                <p className="text-sm text-slate-600">Status: {runner.status}</p>
+                <p className="text-sm text-slate-600">Speed: {runner.speed}</p>
+              </div>
+            </Popup>
+          </Marker>
+        );
+      })}
+    </>
+  );
+});
+
+function SelectedRunnerMarker({
+  runners,
+  selectedRunnerId,
+}: {
+  runners: Runner[];
+  selectedRunnerId: number | null;
+}) {
+  const selectedRunner = runners.find((runner) => runner.id === selectedRunnerId);
+
+  if (!selectedRunner) {
+    return null;
+  }
+
+  return (
+    <Marker
+      position={[selectedRunner.latitude, selectedRunner.longitude]}
+      icon={selectedRunnerIcon}
+      interactive={false}
+      zIndexOffset={1000}
+    />
+  );
+}
+
 export function MapView({
   runners,
   routes,
   selectedRunnerId,
-  onSelectRunner,
 }: {
   runners: Runner[];
   routes: RaceRoute[];
   selectedRunnerId: number | null;
-  onSelectRunner: (runnerId: number) => void;
 }) {
   const primaryRoute = routes[0];
+  const routeColorsById = useMemo(
+    () => new Map(routes.map((route) => [route.id, route.color])),
+    [routes],
+  );
 
   return (
-    <div className="h-[420px] overflow-hidden rounded-2xl border border-slate-200">
+    <div className="h-[480px] overflow-hidden rounded-2xl border border-slate-200">
       <MapContainer
         center={primaryRoute.center}
         zoom={primaryRoute.zoom}
@@ -52,51 +159,14 @@ export function MapView({
         className="h-full w-full"
       >
         <MapCamera routes={routes} />
+        <SelectedRunnerCamera runners={runners} selectedRunnerId={selectedRunnerId} />
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-
-        {routes.map((route) => (
-          <Polyline
-            key={route.id}
-            positions={route.coordinates}
-            pathOptions={{ color: route.color, weight: 4, opacity: 0.75 }}
-          />
-        ))}
-
-        {routes.flatMap((route) =>
-          route.checkpoints.map((checkpoint, index) => (
-            <Marker key={`${route.id}-${checkpoint.name}`} position={checkpoint.position} icon={checkpointIcon}>
-              <Popup>
-                {route.name} - {checkpoint.name} ({index + 1})
-              </Popup>
-            </Marker>
-          )),
-        )}
-
-        {runners.map((runner) => {
-          const route = routes.find((item) => item.id === runner.routeId);
-          const runnerIcon = createIcon(route?.color ?? "#0f766e");
-
-          return (
-            <Marker
-              key={runner.id}
-              position={[runner.latitude, runner.longitude]}
-              icon={runner.id === selectedRunnerId ? selectedRunnerIcon : runnerIcon}
-              eventHandlers={{ click: () => onSelectRunner(runner.id) }}
-            >
-              <Popup>
-                <div className="space-y-1">
-                  <p className="font-semibold">{runner.name}</p>
-                  <p className="text-sm text-slate-600">{runner.team}</p>
-                  <p className="text-sm text-slate-600">Status: {runner.status}</p>
-                  <p className="text-sm text-slate-600">Speed: {runner.speed}</p>
-                </div>
-              </Popup>
-            </Marker>
-          );
-        })}
+        <RouteLayers routes={routes} />
+        <RunnerMarkers runners={runners} routeColorsById={routeColorsById} />
+        <SelectedRunnerMarker runners={runners} selectedRunnerId={selectedRunnerId} />
       </MapContainer>
     </div>
   );

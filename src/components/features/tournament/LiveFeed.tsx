@@ -19,7 +19,7 @@ export function LiveFeed({ items }: { items: FeedItem[] }) {
         </span>
       </div>
 
-      <div className="space-y-3">
+      <div className="live-feed-scroll max-h-[400px] space-y-3 overflow-y-auto pr-2">
         {items.map((item) => (
           <div key={item.id} className={`rounded-xl border p-3 ${toneStyles[item.tone]}`}>
             <div className="flex items-start justify-between gap-3">
