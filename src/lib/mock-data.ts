@@ -2,7 +2,7 @@ import type { Discipline, FeedItem, RaceRoute, Runner, Tournament } from "@/lib/
 
 export const tournamentData: Tournament = {
   id: 1,
-  name: "Summer Multisport Championship",
+  name: "Keswick Local Multisport Meet",
   location: "Lake District, UK",
   date: "August 06, 2026",
   status: "Live",
